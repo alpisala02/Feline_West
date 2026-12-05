@@ -1,4 +1,4 @@
-# Feline Fate
+# Feline West
 
 A 2D Western-themed cat card duel game.
 
@@ -52,9 +52,9 @@ Assets/
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/alpisala02/Feline_Fate.git
+   git clone https://github.com/alpisala02/Feline_West.git
    ```
-2. Open **Unity Hub**, click **Add**, and select the cloned `Feline_Fate` folder.
+2. Open **Unity Hub**, click **Add**, and select the cloned `Feline_West` folder.
 3. Open the project in Unity `2021.3.19f1`.
 4. Open `Assets/Scenes/mainmenu.unity` and press **Play** in the Unity Editor.
 
