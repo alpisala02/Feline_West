@@ -5,83 +5,178 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class Board : MonoBehaviour,IDropHandler
+public class Board : MonoBehaviour, IDropHandler
 {
+    static readonly Color32 ActiveCardColor = new Color32(255, 37, 37, 255);
+    static readonly Color32 InactiveCardColor = new Color32(106, 37, 37, 255);
+    static readonly Vector2 DiscardTargetPos = new Vector2(-1200f, 1000f);
+    static readonly WaitForSeconds ProjectileWait = new WaitForSeconds(0.6f);
+
     [SerializeField] GameObject cardProjectilePrefab;
-    public List<Card> CardsOnBoard=new List<Card>();
-    public List<TMP_Text> cardVisuals= new List<TMP_Text>();
-    public List<Card> CardsOnDiscardPile=new List<Card>();
-    public int DiscardBuffer=0;
+    public List<Card> CardsOnBoard = new List<Card>();
+    public List<TMP_Text> cardVisuals = new List<TMP_Text>();
+    public List<Card> CardsOnDiscardPile = new List<Card>();
+    public int DiscardBuffer = 0;
     public CardLogic lastCard;
+
+    bool isProcessingMove;
+
     public void OnDrop(PointerEventData eventData)
-    {  
-        if(eventData.pointerDrag!=null && PlayManager.Instance.CurrentState == GameState.PlayerTurn)
+    {
+        if (isProcessingMove || eventData.pointerDrag == null)
         {
-            lastCard=eventData.pointerDrag.GetComponent<CardLogic>();
-            var card=lastCard.card;
-            lastCard.transform.localScale=new Vector3(0,0,0);
-            if(!CardsOnBoard.Contains(card))
-            {
-                Debug.Log(card.name + ", board'a atıldı.");
-                StartCoroutine(PlayerPlacedCard(card));
-            }else
-            {
-                Debug.Log(card.name + ", discard Pile'a atıldı.");
-                StartCoroutine(PlayerDiscardCard(card));
-            }
+            return;
+        }
+
+        if (PlayManager.Instance == null || PlayManager.Instance.CurrentState != GameState.PlayerTurn)
+        {
+            return;
+        }
+
+        if (!eventData.pointerDrag.TryGetComponent(out CardLogic draggedCard) || draggedCard.card == null)
+        {
+            return;
+        }
+
+        lastCard = draggedCard;
+        Card card = draggedCard.card;
+        draggedCard.transform.localScale = Vector3.zero;
+
+        if (!CardsOnBoard.Contains(card))
+        {
+            StartCoroutine(PlayerPlacedCard(draggedCard, card));
+        }
+        else
+        {
+            StartCoroutine(PlayerDiscardCard(draggedCard, card));
         }
     }
-    IEnumerator PlayerPlacedCard(Card card)
+
+    GameObject SpawnProjectile(Card card, Vector2 targetPos, float speed, AudioClip audioClip)
     {
-        GameObject cardPorjectile = Instantiate(cardProjectilePrefab,transform.position,Quaternion.identity);
-        cardPorjectile.transform.SetParent(transform);
-        cardPorjectile.GetComponentInChildren<Image>().sprite=card.CardArt;
-        cardPorjectile.GetComponent<CardProjectile>().Attack(cardVisuals[card.CardType].GetComponent<RectTransform>().anchoredPosition);
-        AudioManager.Instance.PlaySound(PlayManager.Instance.cardAudio);
-        yield return new WaitForSeconds(.6f);
+        if (cardProjectilePrefab == null)
+        {
+            return null;
+        }
+
+        GameObject projectileObj = Instantiate(cardProjectilePrefab, transform.position, Quaternion.identity);
+        projectileObj.transform.SetParent(transform);
+
+        Image projectileImage = projectileObj.GetComponentInChildren<Image>();
+        if (projectileImage != null && card != null)
+        {
+            projectileImage.sprite = card.CardArt;
+        }
+
+        if (projectileObj.TryGetComponent(out CardProjectile projectile))
+        {
+            projectile.Attack(targetPos, speed);
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySound(audioClip);
+        }
+
+        return projectileObj;
+    }
+
+    Vector2 GetCardVisualPosition(Card card)
+    {
+        if (card != null && card.CardType >= 0 && card.CardType < cardVisuals.Count && cardVisuals[card.CardType] != null)
+        {
+            return cardVisuals[card.CardType].rectTransform.anchoredPosition;
+        }
+
+        return Vector2.zero;
+    }
+
+    IEnumerator PlayerPlacedCard(CardLogic draggedCard, Card card)
+    {
+        isProcessingMove = true;
+        GameObject projectile = SpawnProjectile(card, GetCardVisualPosition(card), 0.5f, PlayManager.Instance.cardAudio);
+
+        yield return ProjectileWait;
+
+        if (projectile != null)
+        {
+            Destroy(projectile);
+        }
+
         CardPlaced(card);
         PlayManager.Instance.PlayerDrawCard(card);
         PlayManager.Instance.UpdateGameStates(GameState.EnemyTurn);
-        lastCard.transform.localScale=new Vector3(1,1,1);
+
+        if (draggedCard != null)
+        {
+            draggedCard.transform.localScale = Vector3.one;
+        }
+
+        isProcessingMove = false;
     }
-    IEnumerator PlayerDiscardCard(Card card)
+
+    IEnumerator PlayerDiscardCard(CardLogic draggedCard, Card card)
     {
-        GameObject cardPorjectile = Instantiate(cardProjectilePrefab,transform.position,Quaternion.identity);
-        cardPorjectile.transform.SetParent(transform);
-        cardPorjectile.GetComponentInChildren<Image>().sprite=card.CardArt;
-        cardPorjectile.GetComponent<CardProjectile>().Attack(new Vector2(-1200,1000),0.3f);
-        AudioManager.Instance.PlaySound(PlayManager.Instance.shotAudio);
-        yield return new WaitForSeconds(.6f);
+        isProcessingMove = true;
+        GameObject projectile = SpawnProjectile(card, DiscardTargetPos, 0.3f, PlayManager.Instance.shotAudio);
+
+        yield return ProjectileWait;
+
+        if (projectile != null)
+        {
+            Destroy(projectile);
+        }
+
+        if (draggedCard != null)
+        {
+            draggedCard.transform.localScale = Vector3.one;
+        }
+
         PlayManager.Instance.P2Health.TakeDamage();
-                if(PlayManager.Instance.P2Health.health<=0)
-                {
-                    PlayManager.Instance.UpdateGameStates(GameState.Victory);
-                }
-                PlayManager.Instance.PlayerDrawCard(card);
-                CardDiscarded(card);
-                if(DiscardBuffer==3)
-                {
-                    DiscardBuffer=0;
-                    PlayManager.Instance.P1Health.Heal();
-                    PlayManager.Instance.UpdateGameStates(GameState.EnemyTurn);
-                }
-        lastCard.transform.localScale=new Vector3(1,1,1);
+        if (PlayManager.Instance.P2Health.health <= 0)
+        {
+            PlayManager.Instance.UpdateGameStates(GameState.Victory);
+            isProcessingMove = false;
+            yield break;
+        }
+
+        PlayManager.Instance.PlayerDrawCard(card);
+        CardDiscarded(card);
+
+        if (DiscardBuffer >= 3)
+        {
+            DiscardBuffer = 0;
+            PlayManager.Instance.P1Health.Heal();
+            PlayManager.Instance.UpdateGameStates(GameState.EnemyTurn);
+        }
+
+        isProcessingMove = false;
     }
+
     public void CardPlaced(Card card)
-    { 
+    {
         CardsOnBoard.Add(card);
-        cardVisuals[card.CardType].color = new Color32(255, 37, 37, 255);
+        SetCardVisualColor(card, ActiveCardColor);
     }
 
     public void CardDisplaced(Card card)
     {
         CardsOnBoard.Remove(card);
-        cardVisuals[card.CardType].color = new Color32(106, 37, 37, 255);
+        SetCardVisualColor(card, InactiveCardColor);
     }
+
     public void CardDiscarded(Card card)
     {
         CardsOnDiscardPile.Add(card);
         CardDisplaced(card);
         DiscardBuffer++;
+    }
+
+    void SetCardVisualColor(Card card, Color32 color)
+    {
+        if (card != null && card.CardType >= 0 && card.CardType < cardVisuals.Count && cardVisuals[card.CardType] != null)
+        {
+            cardVisuals[card.CardType].color = color;
+        }
     }
 }

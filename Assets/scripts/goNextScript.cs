@@ -1,19 +1,27 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class goNextScript : MonoBehaviour
 {
-    [SerializeField]AudioClip musicClip;
+    [SerializeField] AudioClip musicClip;
+
     void Start()
     {
-        AudioManager.Instance.PlayMusic(musicClip);
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayMusic(musicClip);
+        }
     }
+
     public void GoNextScene()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex+1);
+        int nextIndex = SceneManager.GetActiveScene().buildIndex + 1;
+        if (nextIndex < SceneManager.sceneCountInBuildSettings)
+        {
+            SceneManager.LoadScene(nextIndex);
+        }
     }
+
     public void quitgame()
     {
         Application.Quit();

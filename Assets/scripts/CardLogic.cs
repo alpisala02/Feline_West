@@ -1,73 +1,157 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 using UnityEngine.EventSystems;
 
-public class CardLogic : MonoBehaviour,IDragHandler,IBeginDragHandler,IEndDragHandler,IPointerEnterHandler,IPointerExitHandler
+public class CardLogic : MonoBehaviour, IDragHandler, IBeginDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
 {
-    RectTransform rectTransfrom;
+    static readonly Color32 NormalColor = new Color32(255, 255, 255, 255);
+    static readonly Color32 DraggingColor = new Color32(255, 255, 255, 170);
+
+    RectTransform rectTransform;
     CanvasGroup canvasGroup;
-    [SerializeField]Canvas canvas;
+    [SerializeField] Canvas canvas;
     Vector2 startingPosition;
     Quaternion startingRotation;
     public Card card;
     Image inspectionImage;
-    [SerializeField]Image cardImage;
-    [SerializeField]GameObject cardBackImage;
+    [SerializeField] Image cardImage;
+    [SerializeField] GameObject cardBackImage;
+    bool isDragging;
 
     void Awake()
     {
-        rectTransfrom =GetComponent<RectTransform>();
-        canvasGroup=GetComponent<CanvasGroup>();
-        startingPosition=rectTransfrom.anchoredPosition;
-        startingRotation=rectTransfrom.rotation;
-        cardImage.sprite=card.CardArt;
-        inspectionImage=GameObject.FindGameObjectWithTag("Inspection").GetComponent<Image>();
+        rectTransform = GetComponent<RectTransform>();
+        canvasGroup = GetComponent<CanvasGroup>();
+
+        if (rectTransform != null)
+        {
+            startingPosition = rectTransform.anchoredPosition;
+            startingRotation = rectTransform.rotation;
+        }
+
+        if (cardImage != null && card != null)
+        {
+            cardImage.sprite = card.CardArt;
+        }
+
+        GameObject inspectionObj = GameObject.FindGameObjectWithTag("Inspection");
+        if (inspectionObj != null)
+        {
+            inspectionImage = inspectionObj.GetComponent<Image>();
+        }
+
         Flip();
     }
+
     public void CardChanged(Card _card)
     {
-        card=_card;
-        cardImage.sprite=card.CardArt;
+        card = _card;
+        if (cardImage != null && card != null)
+        {
+            cardImage.sprite = card.CardArt;
+        }
     }
+
     void Start()
     {
-        inspectionImage.gameObject.SetActive(false);
+        if (inspectionImage != null)
+        {
+            inspectionImage.gameObject.SetActive(false);
+        }
     }
+
     public void Flip()
     {
-        cardBackImage.SetActive(!cardBackImage.activeInHierarchy);
+        if (cardBackImage != null)
+        {
+            cardBackImage.SetActive(!cardBackImage.activeInHierarchy);
+        }
     }
+
     public void OnBeginDrag(PointerEventData eventData)
     {
-        canvasGroup.blocksRaycasts=false;
-        inspectionImage.gameObject.SetActive(false);
-        cardImage.color=new Color32(255,255,255,170);
-        rectTransfrom.rotation=Quaternion.identity;
+        if (card == null || (PlayManager.Instance != null && PlayManager.Instance.CurrentState != GameState.PlayerTurn))
+        {
+            isDragging = false;
+            return;
+        }
+
+        isDragging = true;
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.blocksRaycasts = false;
+        }
+
+        if (inspectionImage != null)
+        {
+            inspectionImage.gameObject.SetActive(false);
+        }
+
+        if (cardImage != null)
+        {
+            cardImage.color = DraggingColor;
+        }
+
+        if (rectTransform != null)
+        {
+            rectTransform.rotation = Quaternion.identity;
+        }
     }
+
     public void OnDrag(PointerEventData eventData)
     {
-        rectTransfrom.anchoredPosition += eventData.delta / canvas.scaleFactor;
-        //transform.position=Input.mousePosition;
+        if (!isDragging || rectTransform == null)
+        {
+            return;
+        }
+
+        float scaleFactor = canvas != null ? canvas.scaleFactor : 1f;
+        rectTransform.anchoredPosition += eventData.delta / scaleFactor;
     }
+
     public void OnEndDrag(PointerEventData eventData)
     {
-        canvasGroup.blocksRaycasts=true;
-        cardImage.color=new Color32(255,255,255,255);
-        rectTransfrom.anchoredPosition= startingPosition;
-        rectTransfrom.rotation=startingRotation;
+        if (!isDragging)
+        {
+            return;
+        }
+
+        isDragging = false;
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.blocksRaycasts = true;
+        }
+
+        if (cardImage != null)
+        {
+            cardImage.color = NormalColor;
+        }
+
+        if (rectTransform != null)
+        {
+            rectTransform.anchoredPosition = startingPosition;
+            rectTransform.rotation = startingRotation;
+        }
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        if (inspectionImage == null || card == null)
+        {
+            return;
+        }
+
         inspectionImage.gameObject.SetActive(true);
-        inspectionImage.sprite=card.CardArt;
+        inspectionImage.sprite = card.CardArt;
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        inspectionImage.gameObject.SetActive(false);
+        if (inspectionImage != null)
+        {
+            inspectionImage.gameObject.SetActive(false);
+        }
     }
 }

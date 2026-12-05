@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class AudioManager : MonoBehaviour
@@ -7,27 +5,50 @@ public class AudioManager : MonoBehaviour
     public AudioSource src;
     public AudioSource musicSrc;
     public static AudioManager Instance;
+
     void Awake()
     {
-        if(Instance==null)
+        if (Instance != null && Instance != this)
         {
-            Instance=this;
-            DontDestroyOnLoad(this.gameObject);
-        }  
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
     }
+
     public void PlaySound(AudioClip clip)
     {
-        src.clip=clip;
-        src.Play();
+        if (src == null || clip == null)
+        {
+            return;
+        }
+
+        src.PlayOneShot(clip);
     }
+
     public void PlayMusic(AudioClip clip)
     {
-        musicSrc.clip=clip;
-        musicSrc.Play(); 
+        if (musicSrc == null || clip == null)
+        {
+            return;
+        }
+
+        musicSrc.clip = clip;
+        musicSrc.Play();
     }
+
     public void StopMusic()
     {
-        musicSrc.Stop();
-        src.Stop();
+        if (musicSrc != null)
+        {
+            musicSrc.Stop();
+        }
+
+        if (src != null)
+        {
+            src.Stop();
+        }
     }
 }

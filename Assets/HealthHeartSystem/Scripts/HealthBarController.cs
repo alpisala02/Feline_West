@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 public class HealthBarController : MonoBehaviour
@@ -9,25 +9,29 @@ public class HealthBarController : MonoBehaviour
     private Image[] heartFills;
     public Transform heartsParent;
     public GameObject heartContainerPrefab;
+
     private void Start()
     {
-        heartContainers = new GameObject[9];
-        heartFills = new Image[9];
-        health=maxHealth;
+        int containerCount = Mathf.Max(0, maxHealth);
+        heartContainers = new GameObject[containerCount];
+        heartFills = new Image[containerCount];
+        health = containerCount;
         InstantiateHeartContainers();
         UpdateHeartsHUD();
     }
+
     public void TakeDamage()
     {
-        health--;
-        Mathf.Clamp(health,0,maxHealth);
+        health = Mathf.Clamp(health - 1, 0, maxHealth);
         UpdateHeartsHUD();
     }
+
     public void Heal()
     {
-        health++;
+        health = Mathf.Clamp(health + 1, 0, maxHealth);
         UpdateHeartsHUD();
     }
+
     public void UpdateHeartsHUD()
     {
         SetHeartContainers();
@@ -36,48 +40,54 @@ public class HealthBarController : MonoBehaviour
 
     void SetHeartContainers()
     {
+        if (heartContainers == null)
+        {
+            return;
+        }
+
         for (int i = 0; i < heartContainers.Length; i++)
         {
-            if (i < maxHealth)
+            if (heartContainers[i] != null)
             {
-                heartContainers[i].SetActive(true);
-            }
-            else
-            {
-                heartContainers[i].SetActive(false);
+                heartContainers[i].SetActive(i < maxHealth);
             }
         }
     }
 
     void SetFilledHearts()
     {
-        for (int i = 0; i < heartFills.Length; i++)
+        if (heartFills == null)
         {
-            if (i < health)
-            {
-                heartFills[i].fillAmount = 1;
-            }
-            else
-            {
-                heartFills[i].fillAmount = 0;
-            }
+            return;
         }
 
-        if (health % 1 != 0)
+        for (int i = 0; i < heartFills.Length; i++)
         {
-            int lastPos = Mathf.FloorToInt(health);
-            heartFills[lastPos].fillAmount = health % 1;
+            if (heartFills[i] != null)
+            {
+                heartFills[i].fillAmount = i < health ? 1f : 0f;
+            }
         }
     }
 
     void InstantiateHeartContainers()
     {
-        for (int i = 0; i < maxHealth; i++)
+        if (heartContainerPrefab == null || heartsParent == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < heartContainers.Length; i++)
         {
             GameObject temp = Instantiate(heartContainerPrefab);
             temp.transform.SetParent(heartsParent, false);
             heartContainers[i] = temp;
-            heartFills[i] = temp.transform.Find("HeartFill").GetComponent<Image>();
+
+            Transform fillTransform = temp.transform.Find("HeartFill");
+            if (fillTransform != null)
+            {
+                heartFills[i] = fillTransform.GetComponent<Image>();
+            }
         }
     }
 }

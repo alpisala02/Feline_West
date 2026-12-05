@@ -1,23 +1,36 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class MainMenu : MonoBehaviour
 {
     [SerializeField] GameObject optionsMenu;
-    void Awake(){
-        optionsMenu.SetActive(false);
+
+    void Awake()
+    {
+        if (optionsMenu != null)
+        {
+            optionsMenu.SetActive(false);
+        }
     }
+
     public void PlayGame()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex + 1);
+        int nextIndex = SceneManager.GetActiveScene().buildIndex + 1;
+        if (nextIndex < SceneManager.sceneCountInBuildSettings)
+        {
+            SceneManager.LoadScene(nextIndex);
+        }
     }
+
     public void OpenOptionsMenu()
     {
         gameObject.SetActive(false);
-        optionsMenu.SetActive(true);
+        if (optionsMenu != null)
+        {
+            optionsMenu.SetActive(true);
+        }
     }
+
     public void QuitGame()
     {
         Application.Quit();
